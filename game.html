@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Đấu Trường Tri Thức - Chạy & Bắn (Last War Style)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070b19;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-arcade {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(13, 21, 45, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(56, 189, 248, 0.12);
+    }
+    .btn-arcade {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      box-shadow: 0 4px 0 #0369a1, 0 8px 20px rgba(2, 132, 199, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-arcade:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0369a1, 0 4px 10px rgba(2, 132, 199, 0.45);
+    }
+    .btn-secondary {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      box-shadow: 0 4px 0 #0f172a;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-secondary:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0f172a;
+    }
+    /* Custom scrollbar for modals */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.5);
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="relative text-white">
+
+  <!-- Main Game Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD (Visible during gameplay) -->
+  <div id="hudContainer" class="hidden fixed top-0 left-0 w-full z-20 pointer-events-none px-3 pt-2 sm:px-6 sm:pt-3 flex flex-col items-center">
+    <!-- Top Stats Bar -->
+    <div class="w-full max-w-2xl flex items-center justify-between gap-2 mb-2 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+          <span class="text-sky-400 text-sm sm:text-base font-bold">👥</span>
+          <span id="hudSquad" class="font-arcade text-base sm:text-lg font-bold text-white">5</span>
+        </div>
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+          <span class="text-amber-400 text-sm sm:text-base font-bold">★</span>
+          <span id="hudScore" class="font-arcade text-base sm:text-lg font-bold text-amber-300">0</span>
+        </div>
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+          <span class="text-purple-400 text-xs sm:text-sm font-bold">MÀN</span>
+          <span id="hudWave" class="font-arcade text-base sm:text-lg font-bold text-purple-300">1</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnMuteHud" class="glass-panel p-2 rounded-xl text-sky-300 hover:text-white active:scale-95 transition" title="Bật/Tắt âm thanh">
+          <span id="muteIconHud">🔊</span>
+        </button>
+        <button id="btnPauseHud" class="glass-panel px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-200 hover:text-white active:scale-95 transition">
+          ⏸ Dừng
+        </button>
+      </div>
+    </div>
+
+    <!-- Question Banner -->
+    <div id="questionBanner" class="w-full max-w-2xl glass-panel rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 text-center border-2 border-sky-400/60 transition-all duration-300">
+      <div class="flex items-center justify-center gap-2 mb-1">
+        <span id="questionCategory" class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300 border border-sky-400/30">
+          TỔNG HỢP
+        </span>
+        <span id="questionProgress" class="text-[11px] sm:text-xs text-slate-400 font-semibold">
+          Câu 1/5 trước Boss
+        </span>
+      </div>
+      <div id="questionText" class="text-sm sm:text-lg md:text-xl font-extrabold text-white leading-snug drop-shadow">
+        Đang chuẩn bị đường chạy...
+      </div>
+    </div>
+  </div>
+
+  <!-- START SCREEN OVERLAY -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+      <!-- Decorative top glow -->
+      <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-48 bg-sky-500/25 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold tracking-wider uppercase mb-3">
+        ⚡ Arcade Học Tập • Kiểu Last War
+      </div>
+
+      <h1 class="font-arcade text-3xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-white via-sky-200 to-sky-500 tracking-tight mb-2">
+        ĐẤU TRƯỜNG TRI THỨC
+      </h1>
+      <p class="text-slate-300 text-xs sm:text-sm mb-5">
+        Di chuyển đội quân qua <span class="text-emerald-400 font-bold">cổng đáp án đúng</span> để nhân quân số, bắn hạ thùng tiếp tế và tiêu diệt Trùm cuối!
+      </p>
+
+      <!-- Subject Selector -->
+      <div class="mb-5 text-left">
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Chọn bộ môn luyện tập:</label>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="subjectSelector">
+          <button data-subject="ALL" class="subject-btn active-subject px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-sky-400 bg-sky-500/30 text-white transition">
+            🌟 Tổng hợp
+          </button>
+          <button data-subject="HÓA HỌC" class="subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-sky-400/50 transition">
+            🧪 Hóa học
+          </button>
+          <button data-subject="VẬT LÝ" class="subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-sky-400/50 transition">
+            ⚛️ Vật lý
+          </button>
+          <button data-subject="TIẾNG ANH" class="subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-sky-400/50 transition">
+            🇬🇧 Tiếng Anh
+          </button>
+          <button data-subject="TIN HỌC" class="subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-sky-400/50 transition">
+            💻 Tin học
+          </button>
+          <button data-subject="CUSTOM" id="btnSelectCustom" class="subject-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-sky-400/50 transition">
+            ✏️ Đề tự nhập
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Hint -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 mb-6 flex items-center justify-around text-xs text-slate-300">
+        <div class="flex items-center gap-1.5">
+          <span class="text-base">👆</span>
+          <span>Vuốt / Kéo chuột trái-phải</span>
+        </div>
+        <div class="h-4 w-[1px] bg-slate-700"></div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-base">⌨️</span>
+          <span>Phím A / D hoặc ◀ / ▶</span>
+        </div>
+      </div>
+
+      <!-- Main Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="btnStartGame" class="btn-arcade flex-1 py-3.5 px-6 rounded-2xl font-arcade text-lg sm:text-xl font-bold text-white tracking-wide cursor-pointer">
+          🚀 XUẤT QUÂN NGAY
+        </button>
+        <button id="btnOpenCustom" class="btn-secondary py-3.5 px-4 rounded-2xl text-sm font-bold text-sky-300 hover:text-white cursor-pointer flex items-center justify-center gap-1.5">
+          <span>📝</span> Soạn đề riêng
+        </button>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between text-xs text-slate-400">
+        <span>Kỷ lục: <strong id="highScoreDisplay" class="text-amber-400">0</strong> điểm</span>
+        <button id="btnMuteStart" class="text-sky-400 hover:underline font-semibold">🔊 Âm thanh: Bật</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOM QUESTIONS MODAL -->
+  <div id="customModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-xl rounded-3xl p-5 sm:p-6 flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-arcade text-xl sm:text-2xl font-bold text-sky-300">📝 TÙY CHỈNH BỘ CÂU HỎI</h2>
+        <button id="btnCloseCustom" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-300 mb-3">
+        Nhập mỗi câu hỏi trên 1 dòng theo cú pháp: <br/>
+        <code class="text-amber-300 bg-slate-900 px-2 py-0.5 rounded">Câu hỏi | Đáp án ĐÚNG | Đáp án SAI</code>
+      </p>
+
+      <textarea id="customQuestionsInput" rows="7" class="custom-scroll w-full bg-slate-900/90 border border-slate-700 focus:border-sky-400 rounded-2xl p-3 text-xs sm:text-sm text-white font-mono outline-none mb-3" placeholder="Ví dụ:
+Công thức của Etyl axetat? | CH3COOC2H5 | C2H5COOCH3
+Thủ đô của Nhật Bản? | Tokyo | Kyoto
+Thẻ HTML tạo liên kết? | <a> | <link>"></textarea>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded-xl text-xs font-bold text-sky-300 transition flex items-center gap-1.5">
+          <span>📂 Nạp file .txt / .json</span>
+          <input type="file" id="fileUploadInput" accept=".txt,.json" class="hidden" />
+        </label>
+        <button id="btnLoadSampleCustom" class="text-xs text-slate-400 hover:text-sky-300 underline">
+          Điền dữ liệu mẫu
+        </button>
+      </div>
+
+      <div id="customFeedback" class="hidden text-xs font-semibold mb-3 px-3 py-2 rounded-xl"></div>
+
+      <div class="flex gap-3">
+        <button id="btnSaveCustom" class="btn-arcade flex-1 py-3 rounded-2xl font-bold text-sm sm:text-base text-white">
+          💾 Lưu & Chọn bộ đề này
+        </button>
+        <button id="btnCancelCustom" class="btn-secondary px-5 py-3 rounded-2xl font-bold text-sm text-slate-300">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE MODAL -->
+  <div id="pauseModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel w-full max-w-sm rounded-3xl p-6 text-center">
+      <h2 class="font-arcade text-2xl font-bold text-white mb-2">⏸ TẠM DỪNG</h2>
+      <p class="text-sm text-slate-300 mb-6">Đội quân đang chờ hiệu lệnh của bạn!</p>
+      <div class="flex flex-col gap-3">
+        <button id="btnResumeGame" class="btn-arcade py-3 rounded-2xl font-bold text-white">▶ Tiếp tục chạy</button>
+        <button id="btnQuitToMenu" class="btn-secondary py-3 rounded-2xl font-bold text-slate-300">🏠 Về màn hình chính</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER / SUMMARY MODAL -->
+  <div id="gameOverModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-5 sm:p-7 flex flex-col max-h-[90vh]">
+      <div class="text-center mb-4">
+        <div id="endBadge" class="inline-block px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-bold uppercase mb-2">
+          KẾT THÚC TRẬN ĐẤU
+        </div>
+        <h2 id="endTitle" class="font-arcade text-3xl font-bold text-white mb-1">ĐỘI QUÂN ĐÃ HẾT!</h2>
+        <div class="flex justify-center gap-6 mt-3">
+          <div class="bg-slate-900/80 px-4 py-2 rounded-2xl border border-slate-800">
+            <div class="text-[11px] text-slate-400 uppercase font-bold">Điểm số</div>
+            <div id="finalScore" class="font-arcade text-2xl font-bold text-amber-400">0</div>
+          </div>
+          <div class="bg-slate-900/80 px-4 py-2 rounded-2xl border border-slate-800">
+            <div class="text-[11px] text-slate-400 uppercase font-bold">Màn đạt được</div>
+            <div id="finalWave" class="font-arcade text-2xl font-bold text-sky-400">1</div>
+          </div>
+          <div class="bg-slate-900/80 px-4 py-2 rounded-2xl border border-slate-800">
+            <div class="text-[11px] text-slate-400 uppercase font-bold">Trả lời đúng</div>
+            <div id="finalAccuracy" class="font-arcade text-2xl font-bold text-emerald-400">0/0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Review History -->
+      <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">📋 Nhật ký ôn tập trận này:</div>
+      <div id="reviewList" class="custom-scroll flex-1 overflow-y-auto space-y-2 pr-1 mb-5 max-h-56">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="flex gap-3">
+        <button id="btnRestartGame" class="btn-arcade flex-1 py-3.5 rounded-2xl font-arcade text-lg font-bold text-white">
+          🔄 CHƠI LẠI
+        </button>
+        <button id="btnEndToMenu" class="btn-secondary px-5 py-3.5 rounded-2xl font-bold text-sm text-slate-300">
+          🏠 Menu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. NGÂN HÀNG CÂU HỎI MẶC ĐỊNH & QUẢN LÝ DỮ LIỆU
+     * =========================================================================
+     */
+    const DEFAULT_QUESTIONS = [
+      // HÓA HỌC
+      { category: "HÓA HỌC", q: "Công thức cấu tạo của Etyl axetat?", right: "CH₃COOC₂H₅", wrong: "C₂H₅COOCH₃" },
+      { category: "HÓA HỌC", q: "Kim loại nào dẫn điện tốt nhất?", right: "Bạc (Ag)", wrong: "Đồng (Cu)" },
+      { category: "HÓA HỌC", q: "Chất nào làm quỳ tím hóa xanh?", right: "Metylamin", wrong: "Anilin" },
+      { category: "HÓA HỌC", q: "Công thức phân tử của Glucozơ?", right: "C₆H₁₂O₆", wrong: "C₁₂H₂₂O₁₁" },
+      { category: "HÓA HỌC", q: "Khí nào gây hiệu ứng nhà kính chủ yếu?", right: "CO₂", wrong: "N₂" },
+      { category: "HÓA HỌC", q: "Số oxi hóa của Fe trong Fe₂O₃?", right: "+3", wrong: "+2" },
+
+      // VẬT LÝ
+      { category: "VẬT LÝ", q: "Đơn vị của cường độ dòng điện là gì?", right: "Ampe (A)", wrong: "Vôn (V)" },
+      { category: "VẬT LÝ", q: "Công thức định luật Ôm cho đoạn mạch?", right: "I = U / R", wrong: "I = U . R" },
+      { category: "VẬT LÝ", q: "Tốc độ ánh sáng trong chân không xấp xỉ?", right: "3.10⁸ m/s", wrong: "3.10⁵ m/s" },
+      { category: "VẬT LÝ", q: "Sóng âm không truyền được trong môi trường nào?", right: "Chân không", wrong: "Chất rắn" },
+      { category: "VẬT LÝ", q: "Đơn vị đo tần số dao động là gì?", right: "Hertz (Hz)", wrong: "Joule (J)" },
+
+      // TIẾNG ANH
+      { category: "TIẾNG ANH", q: "She _____ to school every day.", right: "goes", wrong: "go" },
+      { category: "TIẾNG ANH", q: "Quá khứ phân từ (V3) của 'Write'?", right: "Written", wrong: "Wrote" },
+      { category: "TIẾNG ANH", q: "Từ đồng nghĩa với 'Enormous'?", right: "Huge", wrong: "Tiny" },
+      { category: "TIẾNG ANH", q: "If I _____ you, I would study harder.", right: "were", wrong: "am" },
+      { category: "TIẾNG ANH", q: "I am interested _____ learning coding.", right: "in", wrong: "on" },
+
+      // TIN HỌC
+      { category: "TIN HỌC", q: "Thẻ HTML nào tạo tiêu đề lớn nhất?", right: "<h1>", wrong: "<head>" },
+      { category: "TIN HỌC", q: "Thuộc tính CSS đổi màu chữ là gì?", right: "color", wrong: "font-color" },
+      { category: "TIN HỌC", q: "1 Byte bằng bao nhiêu Bit?", right: "8 bits", wrong: "16 bits" },
+      { category: "TIN HỌC", q: "Từ khóa khai báo hằng số trong JavaScript?", right: "const", wrong: "let" },
+      { category: "TIN HỌC", q: "Thẻ HTML nào dùng để chèn hình ảnh?", right: "<img>", wrong: "<picture>" }
+    ];
+
+    let customQuestions = [];
+    let selectedSubject = "ALL";
+    let activeQuestionPool = [];
+
+    /**
+     * =========================================================================
+     * 2. HỆ THỐNG ÂM THANH TỔNG HỢP (WEB AUDIO API - KHÔNG CẦN FILE NGOÀI)
+     * =========================================================================
+     */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) {
+            this.ctx = new AudioContext();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playShoot() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.055);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      }
+
+      playCorrectGate() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+          gain.gain.setValueAtTime(0.12, now + idx * 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.05);
+          osc.stop(now + idx * 0.05 + 0.23);
+        });
+      }
+
+      playWrongGate() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(170, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.28);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      }
+
+      playPop() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(600, now + 0.08);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      playBossExplosion() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.6);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.63);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /**
+     * =========================================================================
+     * 3. KHỞI TẠO CANVAS & TRẠNG THÁI GAME
+     * =========================================================================
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    function resizeCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Game State
+    const GAME_STATE = {
+      MENU: 'MENU',
+      PLAYING: 'PLAYING',
+      PAUSED: 'PAUSED',
+      GAMEOVER: 'GAMEOVER'
+    };
+
+    let currentState = GAME_STATE.MENU;
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem('lk_highscore') || '0', 10);
+    document.getElementById('highScoreDisplay').textContent = highScore;
+
+    let wave = 1;
+    let squadCount = 5;
+    let playerX = 0.5; // Normalized 0..1 across road width
+    let targetPlayerX = 0.5;
+
+    // Road geometry helpers (3D Perspective Bridge)
+    function getRoadMetrics() {
+      const horizonY = Math.max(135, height * 0.21);
+      const bottomY = height;
+      const maxRoadHalfBottom = Math.min(width * 0.44, 290);
+      const maxRoadHalfTop = maxRoadHalfBottom * 0.34;
+      const centerX = width / 2;
+      return { horizonY, bottomY, maxRoadHalfBottom, maxRoadHalfTop, centerX };
+    }
+
+    // Project normalized road coordinates (nx: -1..1, z: 0..1 where 0 is horizon, 1 is player line)
+    function projectPoint(nx, z) {
+      const { horizonY, bottomY, maxRoadHalfBottom, maxRoadHalfTop, centerX } = getRoadMetrics();
+      // Non-linear Z for realistic depth acceleration
+      const curveZ = Math.pow(z, 1.35);
+      const y = horizonY + (bottomY - horizonY) * curveZ;
+      const halfWidth = maxRoadHalfTop + (maxRoadHalfBottom - maxRoadHalfTop) * curveZ;
+      const x = centerX + nx * halfWidth;
+      const scale = 0.34 + 0.66 * curveZ;
+      return { x, y, halfWidth, scale };
+    }
+
+    // Entities
+    let bullets = [];
+    let gateRows = [];
+    let barrels = [];
+    let boss = null;
+    let particles = [];
+    let floatingTexts = [];
+    let roadStripeOffset = 0;
+
+    // Question tracking
+    let currentQuestion = null;
+    let questionsAnsweredInWave = 0;
+    const QUESTIONS_PER_WAVE = 4;
+    let questionIndex = 0;
+    let reviewHistory = [];
+    let shakeTimer = 0;
+    let shakeIntensity = 0;
+    let shootCooldown = 0;
+    let runCycle = 0;
+
+    /**
+     * =========================================================================
+     * 4. LOGIC CÂU HỎI & SINH VẬT THỂ TRÊN ĐƯỜNG CHẠY
+     * =========================================================================
+     */
+    function buildQuestionPool() {
+      if (selectedSubject === 'CUSTOM' && customQuestions.length > 0) {
+        activeQuestionPool = [...customQuestions];
+      } else if (selectedSubject === 'ALL') {
+        activeQuestionPool = [...DEFAULT_QUESTIONS, ...customQuestions];
+      } else {
+        activeQuestionPool = DEFAULT_QUESTIONS.filter(item => item.category === selectedSubject);
+      }
+      // Shuffle pool
+      for (let i = activeQuestionPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [activeQuestionPool[i], activeQuestionPool[j]] = [activeQuestionPool[j], activeQuestionPool[i]];
+      }
+      questionIndex = 0;
+    }
+
+    function getNextQuestion() {
+      if (activeQuestionPool.length === 0) buildQuestionPool();
+      const q = activeQuestionPool[questionIndex % activeQuestionPool.length];
+      questionIndex++;
+      return q;
+    }
+
+    function updateQuestionHUD(q, isBossPhase = false) {
+      const catEl = document.getElementById('questionCategory');
+      const progEl = document.getElementById('questionProgress');
+      const textEl = document.getElementById('questionText');
+      const banner = document.getElementById('questionBanner');
+
+      if (isBossPhase) {
+        catEl.textContent = "⚠️ CẢNH BÁO TRÙM CUỐI";
+        catEl.className = "text-[10px] sm:text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-300 border border-rose-400/50";
+        progEl.textContent = `Màn ${wave}`;
+        textEl.textContent = "BẮN HẠ TRÙM KIẾN THỨC ĐỂ QUA MÀN!";
+        banner.classList.add('border-rose-500');
+        banner.classList.remove('border-sky-400/60');
+      } else if (q) {
+        catEl.textContent = q.category || "KIẾN THỨC";
+        catEl.className = "text-[10px] sm:text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300 border border-sky-400/30";
+        progEl.textContent = `Câu ${questionsAnsweredInWave + 1}/${QUESTIONS_PER_WAVE} trước Boss`;
+        textEl.textContent = q.q;
+        banner.classList.remove('border-rose-500');
+        banner.classList.add('border-sky-400/60');
+      }
+    }
+
+    function spawnQuestionWave() {
+      if (questionsAnsweredInWave >= QUESTIONS_PER_WAVE) {
+        spawnBoss();
+        return;
+      }
+
+      const q = getNextQuestion();
+      currentQuestion = q;
+      updateQuestionHUD(q, false);
+
+      const rightIsLeft = Math.random() < 0.5;
+      // Determine bonus effect for correct gate
+      const isMultiply = Math.random() < 0.35 && squadCount <= 25;
+      const addAmount = 4 + wave * 2;
+      const bonusLabel = isMultiply ? "x2 QUÂN" : `+${addAmount} QUÂN`;
+      const penaltyLabel = `-${Math.max(2, Math.ceil(squadCount * 0.35))} QUÂN`;
+
+      gateRows.push({
+        z: 0.02,
+        question: q,
+        resolved: false,
+        left: {
+          text: rightIsLeft ? q.right : q.wrong,
+          isCorrect: rightIsLeft,
+          isMultiply: rightIsLeft ? isMultiply : false,
+          value: rightIsLeft ? addAmount : Math.max(2, Math.ceil(squadCount * 0.35)),
+          tag: rightIsLeft ? bonusLabel : penaltyLabel
+        },
+        right: {
+          text: rightIsLeft ? q.wrong : q.right,
+          isCorrect: !rightIsLeft,
+          isMultiply: !rightIsLeft ? isMultiply : false,
+          value: !rightIsLeft ? addAmount : Math.max(2, Math.ceil(squadCount * 0.35)),
+          tag: !rightIsLeft ? bonusLabel : penaltyLabel
+        }
+      });
+
+      // Spawn 1 or 2 supply barrels slightly ahead of the gates for fun shooting
+      const barrelSide = (Math.random() < 0.5) ? -0.45 : 0.45;
+      const baseHp = (3 + wave * 2) * Math.max(1, Math.floor(squadCount * 0.45));
+      barrels.push({
+        nx: barrelSide,
+        z: -0.14,
+        hp: baseHp,
+        maxHp: baseHp,
+        rewardSquad: 2 + Math.floor(wave / 2),
+        hitFlash: 0
+      });
+    }
+
+    function spawnBoss() {
+      updateQuestionHUD(null, true);
+      const bossHp = Math.max(40, squadCount * (9 + wave * 3));
+      boss = {
+        nx: 0,
+        z: 0.02,
+        hp: bossHp,
+        maxHp: bossHp,
+        hitFlash: 0,
+        name: `TRÙM MÀN ${wave}`
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 5. ĐIỀU KHIỂN NGƯỜI CHƠI (CHUỘT, CẢM ỨNG, BÀN PHÍM)
+     * =========================================================================
+     */
+    let isDragging = false;
+    let dragStartX = 0;
+    let playerStartNx = 0;
+
+    function handlePointerDown(clientX) {
+      if (currentState !== GAME_STATE.PLAYING) return;
+      sfx.init();
+      isDragging = true;
+      dragStartX = clientX;
+      playerStartNx = targetPlayerX;
+    }
+
+    function handlePointerMove(clientX) {
+      if (!isDragging || currentState !== GAME_STATE.PLAYING) return;
+      const { maxRoadHalfBottom } = getRoadMetrics();
+      const deltaX = clientX - dragStartX;
+      const deltaNx = deltaX / (maxRoadHalfBottom * 1.15);
+      targetPlayerX = Math.max(-0.82, Math.min(0.82, playerStartNx + deltaNx));
+    }
+
+    function handlePointerUp() {
+      isDragging = false;
+    }
+
+    canvas.addEventListener('mousedown', e => handlePointerDown(e.clientX));
+    window.addEventListener('mousemove', e => handlePointerMove(e.clientX));
+    window.addEventListener('mouseup', handlePointerUp);
+
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length > 0) handlePointerDown(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (e.touches.length > 0) handlePointerMove(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchend', handlePointerUp);
+
+    // Keyboard controls
+    const keys = { left: false, right: false };
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+    });
+
+    /**
+     * =========================================================================
+     * 6. HIỆU ỨNG HẠT & CHỮ BAY
+     * =========================================================================
+     */
+    function createExplosion(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 60 + Math.random() * 220;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 40,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          size: 3 + Math.random() * 5,
+          color
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color = '#38bdf8') {
+      floatingTexts.push({
+        x, y,
+        text,
+        color,
+        life: 1.0,
+        vy: -75
+      });
+    }
+
+    function triggerShake(intensity = 8, duration = 0.25) {
+      shakeIntensity = intensity;
+      shakeTimer = duration;
+    }
+
+    /**
+     * =========================================================================
+     * 7. VÒNG LẶP CẬP NHẬT LOGIC GAME (UPDATE)
+     * =========================================================================
+     */
+    const PLAYER_Z = 0.87;
+
+    function updateHUDStats() {
+      document.getElementById('hudSquad').textContent = squadCount;
+      document.getElementById('hudScore').textContent = score;
+      document.getElementById('hudWave').textContent = wave;
+    }
+
+    function startNewGame() {
+      sfx.init();
+      buildQuestionPool();
+      score = 0;
+      wave = 1;
+      squadCount = 6;
+      playerX = 0;
+      targetPlayerX = 0;
+      bullets = [];
+      gateRows = [];
+      barrels = [];
+      boss = null;
+      particles = [];
+      floatingTexts = [];
+      questionsAnsweredInWave = 0;
+      reviewHistory = [];
+
+      updateHUDStats();
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('gameOverModal').classList.add('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('hudContainer').classList.remove('hidden');
+
+      currentState = GAME_STATE.PLAYING;
+      spawnQuestionWave();
+    }
+
+    function triggerGameOver() {
+      currentState = GAME_STATE.GAMEOVER;
+      document.getElementById('hudContainer').classList.add('hidden');
+      document.getElementById('gameOverModal').classList.remove('hidden');
+
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('lk_highscore', highScore.toString());
+        document.getElementById('highScoreDisplay').textContent = highScore;
+      }
+
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('finalWave').textContent = wave;
+
+      const rightCount = reviewHistory.filter(r => r.isRight).length;
+      document.getElementById('finalAccuracy').textContent = `${rightCount}/${reviewHistory.length}`;
+
+      const reviewList = document.getElementById('reviewList');
+      reviewList.innerHTML = '';
+
+      if (reviewHistory.length === 0) {
+        reviewList.innerHTML = `<div class="text-center text-slate-400 text-xs py-4">Bạn chưa vượt qua cổng câu hỏi nào. Thử lại nhé!</div>`;
+      } else {
+        reviewHistory.forEach((item, idx) => {
+          const card = document.createElement('div');
+          card.className = `p-2.5 rounded-xl border text-xs ${
+            item.isRight
+              ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-100'
+              : 'bg-rose-950/40 border-rose-500/30 text-rose-100'
+          }`;
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2 font-bold mb-1">
+              <span>${idx + 1}. ${item.q}</span>
+              <span class="shrink-0">${item.isRight ? '✅ Đúng' : '❌ Sai'}</span>
+            </div>
+            <div class="text-[11px] opacity-90">
+              Đáp án chuẩn: <strong class="text-emerald-300">${item.right}</strong>
+              ${!item.isRight ? ` • Bạn chọn: <span class="text-rose-300 line-through">${item.chosen}</span>` : ''}
+            </div>
+          `;
+          reviewList.appendChild(card);
+        });
+      }
+    }
+
+    function updateGame(dt) {
+      if (currentState !== GAME_STATE.PLAYING) return;
+
+      // Screen shake decay
+      if (shakeTimer > 0) {
+        shakeTimer -= dt;
+      }
+
+      // Keyboard movement
+      const keySpeed = 1.65;
+      if (keys.left) targetPlayerX -= keySpeed * dt;
+      if (keys.right) targetPlayerX += keySpeed * dt;
+      targetPlayerX = Math.max(-0.82, Math.min(0.82, targetPlayerX));
+
+      // Smooth horizontal interpolation
+      playerX += (targetPlayerX - playerX) * Math.min(1, dt * 16);
+
+      // Road animation
+      const roadSpeed = 0.25 + Math.min(0.14, wave * 0.015);
+      roadStripeOffset = (roadStripeOffset + dt * 2.4) % 1;
+      runCycle += dt * 15;
+
+      // Auto-shooting bullets from squad
+      shootCooldown -= dt;
+      if (shootCooldown <= 0) {
+        const fireRate = Math.max(0.09, 0.22 - Math.min(0.11, squadCount * 0.003));
+        shootCooldown = fireRate;
+
+        // Number of parallel bullet streams scales with squad size
+        const streams = squadCount >= 20 ? 3 : (squadCount >= 8 ? 2 : 1);
+        for (let s = 0; s < streams; s++) {
+          const offsetNx = streams === 1 ? 0 : (s - (streams - 1) / 2) * 0.09;
+          bullets.push({
+            nx: playerX + offsetNx,
+            z: PLAYER_Z - 0.03,
+            damage: 1 + Math.floor(squadCount / 12)
+          });
+        }
+        sfx.playShoot();
+      }
+
+      // Update bullets
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.z -= dt * 1.35;
+        if (b.z < 0.01) {
+          bullets.splice(i, 1);
+          continue;
+        }
+
+        // Bullet vs Barrels
+        let hitSomething = false;
+        for (let j = barrels.length - 1; j >= 0; j--) {
+          const bar = barrels[j];
+          if (bar.z > 0.02 && Math.abs(b.z - bar.z) < 0.045 && Math.abs(b.nx - bar.nx) < 0.22) {
+            bar.hp -= b.damage;
+            bar.hitFlash = 0.08;
+            hitSomething = true;
+            if (bar.hp <= 0) {
+              const pos = projectPoint(bar.nx, bar.z);
+              createExplosion(pos.x, pos.y, '#fbbf24', 16);
+              sfx.playPop();
+              squadCount += bar.rewardSquad;
+              score += 50 * wave;
+              addFloatingText(pos.x, pos.y - 20, `+${bar.rewardSquad} QUÂN!`, '#fbbf24');
+              updateHUDStats();
+              barrels.splice(j, 1);
+            }
+            break;
+          }
+        }
+        if (hitSomething) {
+          bullets.splice(i, 1);
+          continue;
+        }
+
+        // Bullet vs Boss
+        if (boss && Math.abs(b.z - boss.z) < 0.07 && Math.abs(b.nx - boss.nx) < 0.48) {
+          boss.hp -= b.damage;
+          boss.hitFlash = 0.06;
+          bullets.splice(i, 1);
+
+          if (boss.hp <= 0) {
+            const bPos = projectPoint(boss.nx, boss.z);
+            createExplosion(bPos.x, bPos.y, '#f43f5e', 45);
+            createExplosion(bPos.x, bPos.y, '#38bdf8', 30);
+            sfx.playBossExplosion();
+            triggerShake(14, 0.45);
+
+            const clearBonus = 300 * wave;
+            score += clearBonus;
+            squadCount += 3;
+            addFloatingText(bPos.x, bPos.y - 30, `HẠ GỤC BOSS! +${clearBonus}`, '#34d399');
+
+            boss = null;
+            wave++;
+            questionsAnsweredInWave = 0;
+            updateHUDStats();
+            setTimeout(() => {
+              if (currentState === GAME_STATE.PLAYING) spawnQuestionWave();
+            }, 600);
+          }
+        }
+      }
+
+      // Update Barrels
+      for (let i = barrels.length - 1; i >= 0; i--) {
+        const bar = barrels[i];
+        bar.z += roadSpeed * dt;
+        if (bar.hitFlash > 0) bar.hitFlash -= dt;
+
+        // Player collides with un-destroyed barrel
+        if (bar.z >= PLAYER_Z - 0.03 && bar.z <= PLAYER_Z + 0.04) {
+          if (Math.abs(playerX - bar.nx) < 0.24) {
+            const pos = projectPoint(bar.nx, bar.z);
+            createExplosion(pos.x, pos.y, '#f97316', 14);
+            sfx.playWrongGate();
+            triggerShake(6, 0.2);
+            squadCount = Math.max(0, squadCount - 2);
+            addFloatingText(pos.x, pos.y - 20, `-2 QUÂN`, '#fb7185');
+            updateHUDStats();
+            barrels.splice(i, 1);
+            if (squadCount <= 0) {
+              triggerGameOver();
+              return;
+            }
+          }
+        } else if (bar.z > 1.05) {
+          barrels.splice(i, 1);
+        }
+      }
+
+      // Update Question Gates
+      for (let i = gateRows.length - 1; i >= 0; i--) {
+        const row = gateRows[i];
+        row.z += roadSpeed * dt;
+
+        if (!row.resolved && row.z >= PLAYER_Z - 0.02) {
+          row.resolved = true;
+          const choseLeft = playerX < 0;
+          const chosenGate = choseLeft ? row.left : row.right;
+          const pPos = projectPoint(playerX, PLAYER_Z);
+
+          reviewHistory.push({
+            q: row.question.q,
+            right: row.question.right,
+            chosen: chosenGate.text,
+            isRight: chosenGate.isCorrect
+          });
+
+          if (chosenGate.isCorrect) {
+            sfx.playCorrectGate();
+            createExplosion(pPos.x, pPos.y - 20, '#34d399', 26);
+            if (chosenGate.isMultiply) {
+              squadCount = Math.min(120, squadCount * 2);
+              addFloatingText(pPos.x, pPos.y - 45, `CHÍNH XÁC! x2 QUÂN`, '#34d399');
+            } else {
+              squadCount = Math.min(120, squadCount + chosenGate.value);
+              addFloatingText(pPos.x, pPos.y - 45, `CHÍNH XÁC! +${chosenGate.value}`, '#34d399');
+            }
+            score += 100 * wave;
+          } else {
+            sfx.playWrongGate();
+            triggerShake(10, 0.3);
+            createExplosion(pPos.x, pPos.y - 20, '#f43f5e', 24);
+            squadCount = Math.max(0, squadCount - chosenGate.value);
+            addFloatingText(pPos.x, pPos.y - 45, `SAI RỒI! -${chosenGate.value}`, '#fb7185');
+          }
+
+          questionsAnsweredInWave++;
+          updateHUDStats();
+
+          if (squadCount <= 0) {
+            triggerGameOver();
+            return;
+          }
+
+          // Spawn next wave element shortly after passing
+          setTimeout(() => {
+            if (currentState === GAME_STATE.PLAYING) {
+              spawnQuestionWave();
+            }
+          }, 450);
+        }
+
+        if (row.z > 1.08) {
+          gateRows.splice(i, 1);
+        }
+      }
+
+      // Update Boss
+      if (boss) {
+        boss.z += (roadSpeed * 0.52) * dt;
+        if (boss.hitFlash > 0) boss.hitFlash -= dt;
+
+        if (boss.z >= PLAYER_Z - 0.04) {
+          // Boss reached player squad!
+          const pPos = projectPoint(playerX, PLAYER_Z);
+          createExplosion(pPos.x, pPos.y, '#f43f5e', 40);
+          sfx.playBossExplosion();
+          triggerShake(15, 0.5);
+          squadCount = 0;
+          updateHUDStats();
+          triggerGameOver();
+          return;
+        }
+      }
+
+      // Update Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 320 * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // Update Floating Texts
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 8. VẼ ĐỒ HỌA 2.5D TRÊN CANVAS (RENDER)
+     * =========================================================================
+     */
+    function drawBackgroundAndRoad() {
+      // Sky / Cyber Arena Gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, '#050814');
+      skyGrad.addColorStop(0.35, '#0b1530');
+      skyGrad.addColorStop(1, '#091124');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      const { horizonY, bottomY, maxRoadHalfBottom, maxRoadHalfTop, centerX } = getRoadMetrics();
+
+      // Horizon glowing sun/core
+      const sunGrad = ctx.createRadialGradient(centerX, horizonY, 10, centerX, horizonY, maxRoadHalfBottom * 1.2);
+      sunGrad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+      sunGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.12)');
+      sunGrad.addColorStop(1, 'rgba(5, 8, 20, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Bridge Deck Polygon
+      ctx.beginPath();
+      ctx.moveTo(centerX - maxRoadHalfTop, horizonY);
+      ctx.lineTo(centerX + maxRoadHalfTop, horizonY);
+      ctx.lineTo(centerX + maxRoadHalfBottom, bottomY);
+      ctx.lineTo(centerX - maxRoadHalfBottom, bottomY);
+      ctx.closePath();
+
+      const roadGrad = ctx.createLinearGradient(0, horizonY, 0, bottomY);
+      roadGrad.addColorStop(0, '#111c3a');
+      roadGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = roadGrad;
+      ctx.fill();
+
+      // Side Neon Rails
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(centerX - maxRoadHalfTop, horizonY);
+      ctx.lineTo(centerX - maxRoadHalfBottom, bottomY);
+      ctx.moveTo(centerX + maxRoadHalfTop, horizonY);
+      ctx.lineTo(centerX + maxRoadHalfBottom, bottomY);
+      ctx.stroke();
+
+      // Center Divider Line (Dashed moving perspective)
+      const numDashes = 10;
+      for (let i = 0; i < numDashes; i++) {
+        const z1 = (i + roadStripeOffset) / numDashes;
+        const z2 = Math.min(1, z1 + 0.045);
+        if (z1 >= 1) continue;
+        const p1 = projectPoint(0, z1);
+        const p2 = projectPoint(0, z2);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.lineWidth = Math.max(2, 5 * p1.scale);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+    }
+
+    function drawBarrels() {
+      // Draw far to near
+      const sorted = [...barrels].sort((a, b) => a.z - b.z);
+      sorted.forEach(bar => {
+        if (bar.z < 0.01) return;
+        const pos = projectPoint(bar.nx, bar.z);
+        const r = 34 * pos.scale;
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.4, r * 1.05, r * 0.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Barrel body
+        const grad = ctx.createLinearGradient(-r, -r, r, r);
+        if (bar.hitFlash > 0) {
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(1, '#fef08a');
+        } else {
+          grad.addColorStop(0, '#f59e0b');
+          grad.addColorStop(1, '#b45309');
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(-r, -r * 1.1, r * 2, r * 1.45, 8 * pos.scale);
+        ctx.fill();
+        ctx.lineWidth = 2 * pos.scale;
+        ctx.strokeStyle = '#fde68a';
+        ctx.stroke();
+
+        // HP & Reward label
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${Math.max(11, Math.round(16 * pos.scale))}px 'Chakra Petch', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(Math.ceil(bar.hp), 0, -r * 0.42);
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = `700 ${Math.max(9, Math.round(11 * pos.scale))}px 'Inter', sans-serif`;
+        ctx.fillText(`+${bar.rewardSquad}👥`, 0, r * 0.1);
+
+        ctx.restore();
+      });
+    }
+
+    function wrapCanvasText(context, text, maxWidth) {
+      const words = text.split(' ');
+      if (words.length <= 1 || context.measureText(text).width <= maxWidth) {
+        return [text];
+      }
+      const lines = [];
+      let currentLine = words[0];
+      for (let i = 1; i < words.length; i++) {
+        const testLine = currentLine + ' ' + words[i];
+        if (context.measureText(testLine).width <= maxWidth) {
+          currentLine = testLine;
+        } else {
+          lines.push(currentLine);
+          currentLine = words[i];
+        }
+      }
+      lines.push(currentLine);
+      return lines.slice(0, 2);
+    }
+
+    function drawGates() {
+      const sorted = [...gateRows].sort((a, b) => a.z - b.z);
+      sorted.forEach(row => {
+        if (row.z < 0.01) return;
+        const leftCenter = projectPoint(-0.5, row.z);
+        const rightCenter = projectPoint(0.5, row.z);
+        const gateHalfW = leftCenter.halfWidth * 0.47;
+        const gateH = 82 * leftCenter.scale;
+
+        const gates = [
+          { center: leftCenter, data: row.left },
+          { center: rightCenter, data: row.right }
+        ];
+
+        gates.forEach(({ center, data }) => {
+          ctx.save();
+          ctx.translate(center.x, center.y);
+
+          // Holographic portal panel (Both portals use sleek cyan/indigo energy so player MUST read the text!)
+          const panelGrad = ctx.createLinearGradient(0, -gateH, 0, 0);
+          panelGrad.addColorStop(0, 'rgba(14, 165, 233, 0.32)');
+          panelGrad.addColorStop(1, 'rgba(56, 189, 248, 0.68)');
+
+          ctx.fillStyle = panelGrad;
+          ctx.beginPath();
+          ctx.roundRect(-gateHalfW, -gateH, gateHalfW * 2, gateH, 10 * center.scale);
+          ctx.fill();
+
+          // Glowing Frame
+          ctx.lineWidth = Math.max(2, 3.5 * center.scale);
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.stroke();
+
+          // Top Pillar Caps
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(-gateHalfW - 3 * center.scale, -gateH - 4 * center.scale, 8 * center.scale, gateH + 4 * center.scale);
+          ctx.fillRect(gateHalfW - 5 * center.scale, -gateH - 4 * center.scale, 8 * center.scale, gateH + 4 * center.scale);
+
+          // Answer Text inside Portal
+          const fontSize = Math.max(11, Math.round(19 * center.scale));
+          ctx.font = `800 ${fontSize}px 'Inter', sans-serif`;
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          // Subtle dark backing pill for crystal-clear readability
+          const lines = wrapCanvasText(ctx, data.text, gateHalfW * 1.8);
+          const lineHeight = fontSize * 1.18;
+          const totalTextH = lines.length * lineHeight;
+
+          ctx.fillStyle = 'rgba(7, 11, 25, 0.62)';
+          ctx.beginPath();
+          ctx.roundRect(
+            -gateHalfW * 0.9,
+            -gateH * 0.5 - totalTextH * 0.55 - 4 * center.scale,
+            gateHalfW * 1.8,
+            totalTextH + 8 * center.scale,
+            6 * center.scale
+          );
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          lines.forEach((line, idx) => {
+            const offsetY = -gateH * 0.5 + (idx - (lines.length - 1) / 2) * lineHeight;
+            ctx.fillText(line, 0, offsetY);
+          });
+
+          ctx.restore();
+        });
+      });
+    }
+
+    function drawBoss() {
+      if (!boss || boss.z < 0.01) return;
+      const pos = projectPoint(boss.nx, boss.z);
+      const s = pos.scale;
+      const w = 135 * s;
+      const h = 125 * s;
+
+      ctx.save();
+      ctx.translate(pos.x, pos.y);
+
+      // Boss Aura
+      const aura = ctx.createRadialGradient(0, -h * 0.5, 10 * s, 0, -h * 0.5, w * 0.95);
+      aura.addColorStop(0, 'rgba(244, 63, 94, 0.5)');
+      aura.addColorStop(1, 'rgba(244, 63, 94, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, -h * 0.5, w * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Boss Armor Body
+      ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : '#be123c';
+      ctx.beginPath();
+      ctx.roundRect(-w * 0.5, -h, w, h * 0.92, 18 * s);
+      ctx.fill();
+      ctx.lineWidth = 4 * s;
+      ctx.strokeStyle = '#fda4af';
+      ctx.stroke();
+
+      // Horns
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.42, -h * 0.85);
+      ctx.lineTo(-w * 0.62, -h * 1.18);
+      ctx.lineTo(-w * 0.22, -h * 0.95);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(w * 0.42, -h * 0.85);
+      ctx.lineTo(w * 0.62, -h * 1.18);
+      ctx.lineTo(w * 0.22, -h * 0.95);
+      ctx.fill();
+
+      // Glowing Angry Eyes
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-w * 0.2, -h * 0.58, 10 * s, 0, Math.PI * 2);
+      ctx.arc(w * 0.2, -h * 0.58, 10 * s, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Boss HP Bar above head
+      const barW = w * 1.25;
+      const barH = 16 * s;
+      const hpRatio = Math.max(0, boss.hp / boss.maxHp);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-barW / 2, -h - 32 * s, barW, barH, 6 * s);
+      ctx.fill();
+
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.roundRect(-barW / 2 + 2 * s, -h - 32 * s + 2 * s, (barW - 4 * s) * hpRatio, barH - 4 * s, 4 * s);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.max(10, Math.round(13 * s))}px 'Chakra Petch', sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`BOSS: ${Math.ceil(boss.hp)}`, 0, -h - 24 * s);
+
+      ctx.restore();
+    }
+
+    function drawPlayerSquad() {
+      const centerPos = projectPoint(playerX, PLAYER_Z);
+      const visualSoldiers = Math.min(squadCount, 36); // Cap rendered units for clean crowd look
+
+      // Arrange soldiers in concentric rings / rows
+      const positions = [];
+      positions.push({ dx: 0, dz: 0 }); // Leader in front
+
+      let ring = 1;
+      while (positions.length < visualSoldiers) {
+        const countInRing = ring * 6;
+        for (let i = 0; i < countInRing && positions.length < visualSoldiers; i++) {
+          const angle = (i / countInRing) * Math.PI * 2;
+          const dx = Math.cos(angle) * ring * 0.055;
+          const dz = Math.sin(angle) * ring * 0.016;
+          positions.push({ dx, dz });
+        }
+        ring++;
+      }
+
+      // Sort back to front so overlapping looks 3D
+      positions.sort((a, b) => a.dz - b.dz);
+
+      positions.forEach((off, idx) => {
+        const pos = projectPoint(playerX + off.dx, PLAYER_Z + off.dz);
+        const s = pos.scale;
+        const bob = Math.abs(Math.sin(runCycle + idx * 0.7)) * 5 * s;
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y - bob);
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, bob + 2 * s, 9 * s, 4 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body (Hero Blue Armor)
+        ctx.fillStyle = idx === positions.length - 1 ? '#38bdf8' : '#0284c7';
+        ctx.beginPath();
+        ctx.roundRect(-7 * s, -22 * s, 14 * s, 16 * s, 5 * s);
+        ctx.fill();
+
+        // Head / Helmet
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.arc(0, -27 * s, 6.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Visor
+        ctx.fillStyle = '#0369a1';
+        ctx.fillRect(-4 * s, -29 * s, 8 * s, 3 * s);
+
+        // Blaster Gun
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(5 * s, -18 * s, 4 * s, 9 * s);
+
+        ctx.restore();
+      });
+
+      // Squad Counter Pill Floating Above Squad
+      ctx.save();
+      ctx.translate(centerPos.x, centerPos.y - 54 * centerPos.scale);
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.92)';
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-28, -14, 56, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = "800 14px 'Chakra Petch', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${squadCount}`, 0, -2);
+      ctx.restore();
+    }
+
+    function drawBullets() {
+      bullets.forEach(b => {
+        const pos = projectPoint(b.nx, b.z);
+        const r = Math.max(3, 5.5 * pos.scale);
+        ctx.save();
+        ctx.fillStyle = '#38bdf8';
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.ellipse(pos.x, pos.y - 14 * pos.scale, r * 0.7, r * 1.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    function drawParticlesAndTexts() {
+      particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = "800 20px 'Chakra Petch', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#070b19';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+    }
+
+    function render() {
+      ctx.save();
+      if (shakeTimer > 0 && currentState === GAME_STATE.PLAYING) {
+        const dx = (Math.random() - 0.5) * shakeIntensity;
+        const dy = (Math.random() - 0.5) * shakeIntensity;
+        ctx.translate(dx, dy);
+      }
+
+      drawBackgroundAndRoad();
+
+      if (currentState !== GAME_STATE.MENU) {
+        drawBarrels();
+        drawGates();
+        drawBoss();
+        drawBullets();
+        drawPlayerSquad();
+        drawParticlesAndTexts();
+      } else {
+        // Subtle demo squad running on menu background
+        runCycle += 0.15;
+        roadStripeOffset = (roadStripeOffset + 0.02) % 1;
+        drawPlayerSquad();
+      }
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      updateGame(dt);
+      render();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /**
+     * =========================================================================
+     * 9. XỬ LÝ GIAO DIỆN UI, CHỌN MÔN & SOẠN ĐỀ TỰ NHẬP
+     * =========================================================================
+     */
+    // Subject selection buttons
+    const subjectBtns = document.querySelectorAll('.subject-btn');
+    subjectBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const subj = btn.getAttribute('data-subject');
+        if (subj === 'CUSTOM' && customQuestions.length === 0) {
+          openCustomModal();
+          return;
+        }
+        selectedSubject = subj;
+        subjectBtns.forEach(b => {
+          b.classList.remove('border-sky-400', 'bg-sky-500/30', 'text-white');
+          b.classList.add('border-slate-700', 'bg-slate-800/70', 'text-slate-300');
+        });
+        btn.classList.remove('border-slate-700', 'bg-slate-800/70', 'text-slate-300');
+        btn.classList.add('border-sky-400', 'bg-sky-500/30', 'text-white');
+      });
+    });
+
+    // Mute toggles
+    function toggleMute() {
+      sfx.muted = !sfx.muted;
+      document.getElementById('muteIconHud').textContent = sfx.muted ? '🔇' : '🔊';
+      document.getElementById('btnMuteStart').textContent = sfx.muted ? '🔇 Âm thanh: Tắt' : '🔊 Âm thanh: Bật';
+    }
+    document.getElementById('btnMuteHud').addEventListener('click', toggleMute);
+    document.getElementById('btnMuteStart').addEventListener('click', toggleMute);
+
+    // Start / Pause / Resume / Restart
+    document.getElementById('btnStartGame').addEventListener('click', startNewGame);
+    document.getElementById('btnRestartGame').addEventListener('click', startNewGame);
+
+    document.getElementById('btnPauseHud').addEventListener('click', () => {
+      if (currentState === GAME_STATE.PLAYING) {
+        currentState = GAME_STATE.PAUSED;
+        document.getElementById('pauseModal').classList.remove('hidden');
+      }
+    });
+
+    document.getElementById('btnResumeGame').addEventListener('click', () => {
+      currentState = GAME_STATE.PLAYING;
+      document.getElementById('pauseModal').classList.add('hidden');
+    });
+
+    function returnToMenu() {
+      currentState = GAME_STATE.MENU;
+      squadCount = 6;
+      playerX = 0;
+      targetPlayerX = 0;
+      document.getElementById('hudContainer').classList.add('hidden');
+      document.getElementById('pauseModal').classList.add('hidden');
+      document.getElementById('gameOverModal').classList.add('hidden');
+      document.getElementById('startScreen').classList.remove('hidden');
+    }
+    document.getElementById('btnQuitToMenu').addEventListener('click', returnToMenu);
+    document.getElementById('btnEndToMenu').addEventListener('click', returnToMenu);
+
+    // Custom Questions Modal Logic
+    const customModal = document.getElementById('customModal');
+    const customInput = document.getElementById('customQuestionsInput');
+    const customFeedback = document.getElementById('customFeedback');
+
+    function openCustomModal() {
+      customFeedback.classList.add('hidden');
+      customModal.classList.remove('hidden');
+    }
+    function closeCustomModal() {
+      customModal.classList.add('hidden');
+    }
+
+    document.getElementById('btnOpenCustom').addEventListener('click', openCustomModal);
+    document.getElementById('btnCloseCustom').addEventListener('click', closeCustomModal);
+    document.getElementById('btnCancelCustom').addEventListener('click', closeCustomModal);
+
+    document.getElementById('btnLoadSampleCustom').addEventListener('click', () => {
+      customInput.value = [
+        "Năm Bác Hồ đọc Tuyên ngôn Độc lập? | 1945 | 1954",
+        "Chiến thắng Điện Biên Phủ diễn ra năm nào? | 1954 | 1975",
+        "Đỉnh núi cao nhất Việt Nam là gì? | Fansipan | Ngọc Linh",
+        "Sông nào dài nhất chảy qua lãnh thổ Việt Nam? | Sông Mê Kông | Sông Hồng",
+        "Hành tinh nào gần Mặt Trời nhất? | Sao Thủy | Sao Kim"
+      ].join('\n');
+    });
+
+    // File Upload (.txt or .json)
+    document.getElementById('fileUploadInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const content = ev.target.result;
+        if (file.name.endsWith('.json')) {
+          try {
+            const parsed = JSON.parse(content);
+            if (Array.isArray(parsed)) {
+              customInput.value = parsed
+                .map(item => `${item.q || item.question} | ${item.right || item.answer} | ${item.wrong}`)
+                .join('\n');
+            }
+          } catch (err) {
+            showCustomFeedback("File JSON không đúng định dạng!", true);
+          }
+        } else {
+          customInput.value = content;
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    function showCustomFeedback(msg, isError = false) {
+      customFeedback.textContent = msg;
+      customFeedback.classList.remove('hidden', 'bg-emerald-950/70', 'text-emerald-300', 'bg-rose-950/70', 'text-rose-300');
+      if (isError) {
+        customFeedback.classList.add('bg-rose-950/70', 'text-rose-300');
+      } else {
+        customFeedback.classList.add('bg-emerald-950/70', 'text-emerald-300');
+      }
+    }
+
+    document.getElementById('btnSaveCustom').addEventListener('click', () => {
+      const lines = customInput.value.split('\n').map(l => l.trim()).filter(Boolean);
+      const parsed = [];
+
+      lines.forEach(line => {
+        const parts = line.split('|').map(p => p.trim());
+        if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
+          parsed.push({
+            category: "ĐỀ TỰ NHẬP",
+            q: parts[0],
+            right: parts[1],
+            wrong: parts[2]
+          });
+        }
+      });
+
+      if (parsed.length === 0) {
+        showCustomFeedback("Chưa có câu hỏi hợp lệ! Hãy nhập đúng dạng: Câu hỏi | Đáp án đúng | Đáp án sai", true);
+        return;
+      }
+
+      customQuestions = parsed;
+      selectedSubject = 'CUSTOM';
+
+      // Highlight Custom button
+      subjectBtns.forEach(b => {
+        b.classList.remove('border-sky-400', 'bg-sky-500/30', 'text-white');
+        b.classList.add('border-slate-700', 'bg-slate-800/70', 'text-slate-300');
+      });
+      const customBtn = document.getElementById('btnSelectCustom');
+      customBtn.classList.remove('border-slate-700', 'bg-slate-800/70', 'text-slate-300');
+      customBtn.classList.add('border-sky-400', 'bg-sky-500/30', 'text-white');
+      customBtn.textContent = `✏️ Đề riêng (${parsed.length})`;
+
+      showCustomFeedback(`Đã lưu thành công ${parsed.length} câu hỏi!`, false);
+      setTimeout(closeCustomModal, 650);
+    });
+
+    // Start render loop on load
+    window.onload = function () {
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
